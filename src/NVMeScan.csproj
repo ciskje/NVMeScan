@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>NVMeScan</AssemblyName>
+    <RootNamespace>NVMeScan</RootNamespace>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <!-- Versioning X.Y.build:
+       X = cambio di architettura
+       Y = modifica grande
+       build = incrementato automaticamente ad ogni compilazione -->
+  <Target Name="BumpBuildVersion" BeforeTargets="GetAssemblyVersion;GenerateAssemblyInfo;BeforeBuild" Condition="'$(IsInnerBuild)' != 'true'">
+    <PropertyGroup>
+      <_RawVer>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\version.txt').Trim())</_RawVer>
+      <_VerMajor>$(_RawVer.Split('.')[0])</_VerMajor>
+      <_VerMinor>$(_RawVer.Split('.')[1])</_VerMinor>
+      <_VerBuild>$([MSBuild]::Add($(_RawVer.Split('.')[2]), 1))</_VerBuild>
+      <Version>$(_VerMajor).$(_VerMinor).$(_VerBuild)</Version>
+      <AssemblyVersion>$(Version).0</AssemblyVersion>
+      <FileVersion>$(Version).0</FileVersion>
+      <InformationalVersion>$(Version)</InformationalVersion>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(MSBuildProjectDirectory)\version.txt" Lines="$(Version)" Overwrite="true" />
+    <Message Text="[Version] v$(Version)" Importance="High" />
+  </Target>
+
+</Project>

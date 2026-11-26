@@ -1,0 +1,14 @@
+# .NET / WPF
+bin/
+obj/
+publish/
+.vs/
+*.user
+*.suo
+
+# Runtime data (generated on each run)
+runs/
+
+# OS
+Thumbs.db
+Desktop.ini
