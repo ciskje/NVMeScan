@@ -27,3 +27,7 @@ Utility Windows (WPF, .NET 8) che certifica lo stato di un disco con una **pipel
 
 - Exe non firmato: al primo avvio SmartScreen mostra l'avviso blu → "Ulteriori informazioni" → "Esegui comunque".
 - Per gli sviluppatori restano `debug.bat` (Debug + avvio) e `pubblica.bat` (Release in `publish\`).
+
+## Licenza
+
+MIT — vedi [LICENSE](LICENSE). Copyright (C) 2026 Francesco Ferrara.
