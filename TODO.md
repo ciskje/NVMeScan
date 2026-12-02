@@ -19,6 +19,7 @@ Legenda: `[x]` fatta · `[ ]` da fare · `[~]` in corso
 - [x] Tasto principale grande solo START (verde) / STOP (rosso)
 - [x] Brand imposto a NVMeScan ovunque (titolo finestra/topbar, menu About, dialoghi, export TXT, SPECIFICHE.md, mockup; README già conforme)
 - [x] Pubblicato: commit + repo GitHub ciskje/NVMeScan + tag/release v1.2.71 con NVMeScan-Setup-1.2.71.exe
+- [x] Licenza MIT: LICENSE, pagina licenza nel setup, copyright exe, sezione README (pushato)
 - [x] Velocità MASSIMA garantita: peak burst multi-queue QD=8 (256 MB) a inizio Stage 3, media depurata dalle pause cool-down, hero min·max·peak, export TXT + SPECIFICHE aggiornati
 - [x] Picco live (max osservato aggiornato per-chunk) + grafico velocità con sfumatura rosso→ambra→verde normalizzata sul picco
 - [x] Grafici che si semplificano per media a blocchi (niente più decimazione che butta metà campioni), su velocità e temperatura

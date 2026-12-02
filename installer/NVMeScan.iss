@@ -57,19 +57,39 @@ Name: "{autodesktop}\NVMeScan"; Filename: "{app}\NVMeScan.exe"; Tasks: desktopic
 Filename: "{app}\NVMeScan.exe"; Description: "Launch NVMeScan"; Flags: nowait postinstall skipifsilent
 
 [Code]
-function NeedsDotNetDesktop(): Boolean;
+function HasDotNet8Desktop(): Boolean;
 var
   Ver: String;
+  FindRec: TFindRec;
 begin
-  Result := True;
+  Result := False;
+  { 1) Standard installs register the runtime version here. }
   if RegQueryStringValue(HKLM64, 'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App', 'Version', Ver) then
-    Result := Copy(Ver, 1, 2) <> '8.';
+    if Copy(Ver, 1, 2) = '8.' then
+    begin
+      Result := True;
+      Exit;
+    end;
+  { 2) VS/zip/winget layouts may skip the registry: look for the runtime folder. }
+  if FindFirst(ExpandConstant('{pf}\dotnet\shared\Microsoft.WindowsDesktop.App\8.*'), FindRec) then
+  try
+    repeat
+      if ((FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0)
+         and (FindRec.Name <> '.') and (FindRec.Name <> '..') then
+      begin
+        Result := True;
+        Exit;
+      end;
+    until not FindNext(FindRec);
+  finally
+    FindClose(FindRec);
+  end;
 end;
 
 function InitializeSetup(): Boolean;
 begin
   Result := True;
-  if NeedsDotNetDesktop() then
+  if not HasDotNet8Desktop() then
   begin
     MsgBox('NVMeScan requires the .NET 8 Desktop Runtime (x64).' + #13#10 + #13#10 +
            'Download it, then run this setup again.',
