@@ -11,7 +11,13 @@
     <RootNamespace>NVMeScan</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Content Remove="icon.ico" />
+    <Resource Include="icon.ico" />
+  </ItemGroup>
 
   <!-- Versioning X.Y.build:
        X = cambio di architettura

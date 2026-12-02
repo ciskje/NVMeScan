@@ -1,13 +1,13 @@
 <Window x:Class="NVMeScan.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="nvmedoctor — Read-Only NVMe Verify, Badblocks &amp; Self-Test"
-        Width="1320" Height="880"
-        MinWidth="1060" MinHeight="720"
+        Title="NVMeScan — Read-Only NVMe Verify, Badblocks &amp; Self-Test"
+        Width="1600" Height="900"
+        MinWidth="1400" MinHeight="800"
         WindowStartupLocation="CenterScreen"
         Background="#0D0F12"
         Foreground="#EEF0F4"
-        FontFamily="Segoe UI">
+        FontFamily="Segoe UI" Icon="icon.ico" PreviewKeyDown="Window_PreviewKeyDown">
 
     <Window.Resources>
         <SolidColorBrush x:Key="BgSidebar" Color="#0B0C0E"/>
@@ -21,6 +21,57 @@
         <SolidColorBrush x:Key="AccentGreen" Color="#10B981"/>
         <SolidColorBrush x:Key="AccentGreenBright" Color="#22C55E"/>
         <SolidColorBrush x:Key="BlueLink" Color="#58A6FF"/>
+
+        <ControlTemplate x:Key="DarkMenuItemTemplate" TargetType="MenuItem">
+            <Border x:Name="Root" Background="Transparent" Padding="{TemplateBinding Padding}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="CheckMark" Grid.Column="0" Text="✓" Foreground="#34D399" FontWeight="Bold" Margin="0,0,8,0" Visibility="Collapsed" VerticalAlignment="Center"/>
+                    <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="GestureText" Grid.Column="2" Text="{TemplateBinding InputGestureText}" Foreground="#8C939E" FontFamily="Consolas" FontSize="11" Margin="28,0,0,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="SubArrow" Grid.Column="3" Text="▸" Foreground="#8C939E" Margin="12,0,2,0" Visibility="Collapsed" VerticalAlignment="Center"/>
+                    <Popup x:Name="SubPopup" AllowsTransparency="True" PopupAnimation="Fade"
+                           IsOpen="{Binding Path=IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
+                           Placement="Bottom" PlacementTarget="{Binding ElementName=Root}">
+                        <Border Background="#12151A" BorderBrush="#2E3440" BorderThickness="1" CornerRadius="6" Padding="4" MinWidth="230">
+                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                        </Border>
+                    </Popup>
+                </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="Role" Value="SubmenuHeader">
+                    <Setter TargetName="SubPopup" Property="Placement" Value="Right"/>
+                    <Setter TargetName="SubArrow" Property="Visibility" Value="Visible"/>
+                </Trigger>
+                <Trigger Property="InputGestureText" Value="">
+                    <Setter TargetName="GestureText" Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/>
+                </Trigger>
+                <Trigger Property="IsHighlighted" Value="True">
+                    <Setter TargetName="Root" Property="Background" Value="#1E10B981"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="#5E6570"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
+        <Style x:Key="DarkMenuItemStyle" TargetType="MenuItem">
+            <Setter Property="Foreground" Value="#EEF0F4"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Template" Value="{StaticResource DarkMenuItemTemplate}"/>
+        </Style>
 
         <Style x:Key="SidebarNavButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
@@ -83,6 +134,12 @@
             <Setter Property="BorderBrush" Value="#5910B981"/>
             <Setter Property="Foreground" Value="#34D399"/>
         </Style>
+
+        <Style x:Key="DangerRedButton" TargetType="Button" BasedOn="{StaticResource MinimalButton}">
+            <Setter Property="Background" Value="#1EEF4444"/>
+            <Setter Property="BorderBrush" Value="#59EF4444"/>
+            <Setter Property="Foreground" Value="#F87171"/>
+        </Style>
     </Window.Resources>
 
     <Grid>
@@ -95,15 +152,15 @@
         <Border Grid.Column="0" Background="{StaticResource BgSidebar}" BorderBrush="{StaticResource BorderBrushMain}" BorderThickness="0,0,1,0" Padding="22,20">
             <DockPanel LastChildFill="False">
                 <StackPanel DockPanel.Dock="Top">
-                    <Button x:Name="NavDashboardBtn" Content="Dashboard" Style="{StaticResource SidebarNavButton}" Margin="0,0,0,14" Click="NavDashboard_Click"/>
-                    <Button x:Name="NavDetailBtn" Content="Drive detail" Style="{StaticResource SidebarNavButton}" Foreground="#EEF0F4" Margin="0,0,0,14" Click="NavDetail_Click"/>
+                    <Button x:Name="NavDashboardBtn" Content="Dashboard" Style="{StaticResource SidebarNavButton}" Foreground="#EEF0F4" Margin="0,0,0,14" Click="NavDashboard_Click"/>
+                    <Button x:Name="NavDetailBtn" Content="Drive detail" Style="{StaticResource SidebarNavButton}" Margin="0,0,0,14" Click="NavDetail_Click"/>
                     <Button x:Name="NavSettingsBtn" Content="Settings" Style="{StaticResource SidebarNavButton}" Margin="0,0,0,14" Click="NavSettings_Click"/>
                     <Button x:Name="NavAuditBtn" Content="Audit" Style="{StaticResource SidebarNavButton}" Click="NavAudit_Click"/>
                 </StackPanel>
 
                 <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,1,0,0" Padding="0,14,0,0">
                     <StackPanel>
-                        <TextBlock Text="● Read-only enforced" Foreground="#10B981" FontFamily="Consolas" FontSize="11" Margin="0,0,0,3"/>
+                        <TextBlock x:Name="SideEnforcedText" Text="● Read-only enforced" Foreground="#10B981" FontFamily="Consolas" FontSize="11" Margin="0,0,0,3"/>
                         <TextBlock Text="GENERIC_READ · stornvme" Foreground="#5E6570" FontFamily="Consolas" FontSize="11" Margin="0,0,0,3"/>
                         <TextBlock x:Name="SidebarVersionText" Text="v1.0.1 · .NET 8 Win64" Foreground="#5E6570" FontFamily="Consolas" FontSize="11"/>
                     </StackPanel>
@@ -122,56 +179,126 @@
                             <TextBlock Text="∿" Foreground="#22C55E" FontWeight="Bold" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0"/>
                         </Border>
                         <TextBlock FontFamily="Consolas" FontSize="15.5" VerticalAlignment="Center">
-                            <Run Text="nvme" Foreground="#8C939E"/><Run Text="doctor" Foreground="#22C55E" FontWeight="SemiBold"/>
+                            <Run Text="NVMe" Foreground="#8C939E"/><Run Text="Scan" Foreground="#22C55E" FontWeight="SemiBold"/>
                         </TextBlock>
                     </StackPanel>
 
                     <!-- Topbar Right -->
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <Border Background="#0AFFFFFF" BorderBrush="{StaticResource BorderBrushMain}" BorderThickness="1" CornerRadius="5" Padding="9,3" Margin="0,0,14,0">
-                            <TextBlock Text="🔒 Read-only surface scan" Foreground="#8C939E" FontFamily="Consolas" FontSize="11.5"/>
+                            <TextBlock x:Name="TopReadOnlyText" Text="🔒 Read-only surface scan" Foreground="#8C939E" FontFamily="Consolas" FontSize="11.5"/>
                         </Border>
                         <Ellipse Width="8" Height="8" Fill="#10B981" VerticalAlignment="Center" ToolTip="ReadOnlyGuard &amp; stornvme.sys active"/>
                     </StackPanel>
                 </DockPanel>
             </Border>
 
+            <!-- MENU BAR -->
+            <Menu x:Name="MainMenu" DockPanel.Dock="Top" Background="#0B0C0E" BorderBrush="{StaticResource BorderBrushMain}" BorderThickness="0,0,0,1" Padding="20,2" Foreground="#EEF0F4" FontFamily="Segoe UI" FontSize="12.5">
+                <Menu.Resources>
+                    <Style TargetType="MenuItem" BasedOn="{StaticResource DarkMenuItemStyle}"/>
+                    <Style TargetType="Separator">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Separator">
+                                    <Border Background="#1D2026" Height="1" Margin="10,5"/>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Menu.Resources>
+                <MenuItem x:Name="MenuFileItem" Header="File">
+                    <MenuItem x:Name="MenuExportJsonItem" Header="Export run as JSON…" InputGestureText="Ctrl+S" Click="MenuExportJson_Click"/>
+                    <MenuItem x:Name="MenuExportCsvItem" Header="Export forensics as CSV…" Click="MenuExportCsv_Click"/>
+                    <MenuItem x:Name="MenuExportTxtItem" Header="Export report as TXT…" Click="MenuExportTxt_Click"/>
+                    <Separator/>
+                    <MenuItem x:Name="MenuOpenRunsItem" Header="Open runs folder" Click="MenuOpenRuns_Click"/>
+                    <Separator/>
+                    <MenuItem x:Name="MenuExitItem" Header="Exit" Click="MenuExit_Click"/>
+                </MenuItem>
+                <MenuItem x:Name="MenuViewItem" Header="View">
+                    <MenuItem x:Name="MenuGoDashboardItem" Header="Dashboard" Click="MenuGoDashboard_Click"/>
+                    <MenuItem x:Name="MenuGoDetailItem" Header="Drive detail" Click="MenuGoDetail_Click"/>
+                    <MenuItem x:Name="MenuGoSettingsItem" Header="Settings" Click="MenuGoSettings_Click"/>
+                    <MenuItem x:Name="MenuGoAuditItem" Header="Audit" Click="MenuGoAudit_Click"/>
+                    <Separator/>
+                    <MenuItem x:Name="MenuRescanItem" Header="Rescan drives" InputGestureText="F5" Click="MenuRescan_Click"/>
+                    <Separator/>
+                    <MenuItem x:Name="MenuToggleMapItem" Header="Toggle surface map" Click="MenuToggleMap_Click"/>
+                    <MenuItem x:Name="MenuToggleSmartItem" Header="Toggle SMART details" Click="MenuToggleSmart_Click"/>
+                </MenuItem>
+                <MenuItem x:Name="MenuRunItem" Header="Run">
+                    <MenuItem x:Name="MenuRunCheckItem" Header="Run 5-stage check" InputGestureText="Ctrl+R" Click="MenuRunCheck_Click"/>
+                    <MenuItem x:Name="MenuStopItem" Header="Stop run" InputGestureText="Esc" Click="MenuStop_Click"/>
+                    <Separator/>
+                    <MenuItem x:Name="MenuSurfaceItem" Header="Surface coverage">
+                        <MenuItem x:Name="MenuSurface25Item" Header="25%" IsCheckable="True" Click="MenuSurface_Click"/>
+                        <MenuItem x:Name="MenuSurface50Item" Header="50%" IsCheckable="True" Click="MenuSurface_Click"/>
+                        <MenuItem x:Name="MenuSurface75Item" Header="75%" IsCheckable="True" Click="MenuSurface_Click"/>
+                        <MenuItem x:Name="MenuSurface100Item" Header="100%" IsCheckable="True" Click="MenuSurface_Click"/>
+                    </MenuItem>
+                </MenuItem>
+                <MenuItem x:Name="MenuOptionsItem" Header="Options">
+                    <MenuItem x:Name="MenuChunkItem" Header="Read chunk size">
+                        <MenuItem x:Name="MenuChunk1MItem" Header="1 MB" IsCheckable="True" Click="MenuChunk_Click"/>
+                        <MenuItem x:Name="MenuChunk4MItem" Header="4 MB" IsCheckable="True" Click="MenuChunk_Click"/>
+                    </MenuItem>
+                    <MenuItem x:Name="MenuThermalItem" Header="Thermal limits">
+                        <MenuItem x:Name="MenuThermal65Item" Header="Pause 65 °C / Resume 50 °C" IsCheckable="True" Click="MenuThermal_Click"/>
+                        <MenuItem x:Name="MenuThermal72Item" Header="Pause 72 °C / Resume 58 °C" IsCheckable="True" Click="MenuThermal_Click"/>
+                        <MenuItem x:Name="MenuThermal80Item" Header="Pause 80 °C / Resume 65 °C" IsCheckable="True" Click="MenuThermal_Click"/>
+                    </MenuItem>
+                    <MenuItem x:Name="MenuLanguageItem" Header="Language">
+                        <MenuItem x:Name="MenuLangEnItem" Header="English" IsCheckable="True" Click="MenuLanguage_Click"/>
+                        <MenuItem x:Name="MenuLangFrItem" Header="Français" IsCheckable="True" Click="MenuLanguage_Click"/>
+                        <MenuItem x:Name="MenuLangItItem" Header="Italiano" IsCheckable="True" Click="MenuLanguage_Click"/>
+                        <MenuItem x:Name="MenuLangDeItem" Header="Deutsch" IsCheckable="True" Click="MenuLanguage_Click"/>
+                        <MenuItem x:Name="MenuLangEsItem" Header="Español" IsCheckable="True" Click="MenuLanguage_Click"/>
+                    </MenuItem>
+                </MenuItem>
+                <MenuItem x:Name="MenuHelpItem" Header="Help">
+                    <MenuItem x:Name="MenuAboutItem" Header="About NVMeScan" Click="MenuAbout_Click"/>
+                    <MenuItem x:Name="MenuGuaranteesItem" Header="Read-only guarantees" Click="MenuGuarantees_Click"/>
+                    <MenuItem x:Name="MenuRequirementsItem" Header="Requirements" Click="MenuRequirements_Click"/>
+                </MenuItem>
+            </Menu>
+
             <!-- SCROLLABLE MAIN CONTENT -->
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="34,26,34,48">
-                <Grid MaxWidth="1120" HorizontalAlignment="Left" Width="1040">
+                <Grid MaxWidth="1480" HorizontalAlignment="Stretch">
 
                     <!-- ===================================================== -->
                     <!-- VIEW 1: DRIVE DETAIL (SPINDOCTOR LAYOUT)              -->
                     <!-- ===================================================== -->
-                    <StackPanel x:Name="ViewDetailPanel" Visibility="Visible">
-                        <TextBlock Text="← Back to dashboard" Foreground="{StaticResource BlueLink}" FontSize="13.5" Cursor="Hand" Margin="0,0,0,18" MouseLeftButtonUp="NavDashboard_Click"/>
+                    <StackPanel x:Name="ViewDetailPanel" Visibility="Collapsed">
+                        <TextBlock x:Name="BackToDashboardText" Text="← Back to dashboard" Foreground="{StaticResource BlueLink}" FontSize="13.5" Cursor="Hand" Margin="0,0,0,18" MouseLeftButtonUp="NavDashboard_Click"/>
 
                         <!-- Drive Header -->
                         <DockPanel Margin="0,0,0,28">
                             <StackPanel DockPanel.Dock="Left">
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                    <TextBlock x:Name="DetailTitleText" Text="Samsung SSD 970 EVO Plus 500GB" FontSize="22" FontWeight="Medium" Foreground="#EEF0F4" Margin="0,0,12,0"/>
-                                    <Border x:Name="DetailVerdictBorder" Background="#24EF4444" CornerRadius="5" Padding="10,2" VerticalAlignment="Center">
+                                    <TextBlock x:Name="DetailTitleText" Text="Samsung SSD 970 EVO Plus 500GB" FontSize="22" FontWeight="Medium" Foreground="#EEF0F4" Margin="0,0,12,0" TextTrimming="CharacterEllipsis"/>
+                                    <Border x:Name="DetailVerdictBorder" Background="#24EF4444" CornerRadius="5" Padding="10,2" VerticalAlignment="Center" HorizontalAlignment="Left">
                                         <TextBlock x:Name="DetailVerdictText" Text="Fail" Foreground="#F87171" FontSize="12" FontWeight="Medium"/>
                                     </Border>
                                 </StackPanel>
                                 <TextBlock x:Name="DetailSubtitleText"
                                            Text="S5GXNX0T900111 · 500.1 GB · PCIe 3.0 x4 · NVMe 1.3 · FW 2B2QEXM7"
-                                           FontFamily="Consolas" FontSize="13" Foreground="#8C939E"/>
+                                           FontFamily="Consolas" FontSize="13" Foreground="#8C939E" TextWrapping="Wrap"/>
                             </StackPanel>
 
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
-                                <Button x:Name="ScanPercentBtn" Content="Surface: 100%" Style="{StaticResource MinimalButton}" Margin="0,0,8,0" Click="ScanPercent_Click" ToolTip="Click to cycle Surface Scan disk coverage: 25% · 50% · 75% · 100%"/>
-                                <Button x:Name="ToggleSurfaceBtn" Content="Hide surface map" Style="{StaticResource MinimalButton}" Margin="0,0,8,0" Click="ToggleSurface_Click"/>
-                                <Button x:Name="RunCheckBtn" Content="▶ Run 5-stage check (Read-Only)" Style="{StaticResource PrimaryGreenButton}" Click="RunCheck_Click"/>
-                            </StackPanel>
+                            <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                <Button x:Name="ScanPercentBtn" Content="Surface: 100%" Style="{StaticResource MinimalButton}" Margin="0,0,8,4" Click="ScanPercent_Click" ToolTip="Click to cycle Surface Scan disk coverage: 25% · 50% · 75% · 100%"/>
+                                <Button x:Name="ToggleSurfaceBtn" Content="Hide surface map" Style="{StaticResource MinimalButton}" Margin="0,0,8,4" Click="ToggleSurface_Click"/>
+                                <Button x:Name="RunCheckBtn" Content="START" Style="{StaticResource PrimaryGreenButton}" FontSize="17" FontWeight="Bold" Padding="30,10" MinWidth="170" Margin="0,0,0,4" Click="RunCheck_Click"/>
+                            </WrapPanel>
                         </DockPanel>
 
                         <!-- LATEST RUN — SMART DIFF (COMPRESSED / EXPANDABLE) -->
                         <Border Background="{StaticResource BgSidebar}" BorderBrush="{StaticResource BorderBrushMain}" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,16">
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
-                                    <TextBlock Text="Latest run — SMART diff" FontSize="13.5" Foreground="#EEF0F4"/>
+                                    <TextBlock x:Name="LatestRunTitleText" Text="Latest run — SMART diff" FontSize="13.5" Foreground="#EEF0F4"/>
                                     <TextBlock x:Name="SmartDiffSummaryText" Text="3 changes" FontFamily="Consolas" FontSize="12" Foreground="#8C939E" Margin="0,2,0,0"/>
                                 </StackPanel>
                                 <Button x:Name="SmartDiffToggleBtn" Content="Show details" Style="{StaticResource MinimalButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="ToggleSmartDiff_Click"/>
@@ -179,7 +306,7 @@
                         </Border>
 
                         <StackPanel x:Name="SmartDiffFullContainer" Visibility="Collapsed" Margin="0,0,0,38">
-                            <TextBlock Text="NVMe Log Page 0x02 (Before vs After Surface Scan)" FontFamily="Consolas" FontSize="12" Foreground="#8C939E" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="LogPageTitleText" Text="NVMe Log Page 0x02 (Before vs After Surface Scan)" FontFamily="Consolas" FontSize="12" Foreground="#8C939E" Margin="0,0,0,8"/>
                             <!-- SMART Diff Header -->
                             <Border BorderBrush="{StaticResource BorderBrushMain}" BorderThickness="0,0,0,1" Padding="0,9">
                                 <Grid>
@@ -189,9 +316,9 @@
                                         <ColumnDefinition Width="1.7*"/>
                                         <ColumnDefinition Width="1.0*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Metric" FontFamily="Consolas" FontSize="13.5" Foreground="#8C939E"/>
-                                    <TextBlock Grid.Column="1" Text="Before" FontFamily="Consolas" FontSize="13.5" Foreground="#8C939E"/>
-                                    <TextBlock Grid.Column="2" Text="After" FontFamily="Consolas" FontSize="13.5" Foreground="#8C939E"/>
+                                    <TextBlock x:Name="SmartColMetricText" Grid.Column="0" Text="Metric" FontFamily="Consolas" FontSize="13.5" Foreground="#8C939E"/>
+                                    <TextBlock x:Name="SmartColBeforeText" Grid.Column="1" Text="Before" FontFamily="Consolas" FontSize="13.5" Foreground="#8C939E"/>
+                                    <TextBlock x:Name="SmartColAfterText" Grid.Column="2" Text="After" FontFamily="Consolas" FontSize="13.5" Foreground="#8C939E"/>
                                     <TextBlock Grid.Column="3" Text="Δ" FontFamily="Consolas" FontSize="13.5" Foreground="#8C939E"/>
                                 </Grid>
                             </Border>
@@ -200,42 +327,47 @@
                         </StackPanel>
 
                         <!-- STAGE TIMELINE -->
-                        <TextBlock Text="Stage timeline" FontSize="13.5" Foreground="#EEF0F4" Margin="0,0,0,10"/>
+                        <TextBlock x:Name="StageTimelineTitleText" Text="Stage timeline" FontSize="13.5" Foreground="#EEF0F4" Margin="0,0,0,10"/>
 
-                        <!-- Stage 1 -->
-                        <Border BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Padding="0,15">
-                            <DockPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <Border x:Name="St1Badge" Width="22" Height="22" CornerRadius="11" Background="#10B981" VerticalAlignment="Top" Margin="0,1,12,0">
-                                        <TextBlock Text="1" FontFamily="Consolas" FontSize="12" FontWeight="Bold" Foreground="#041F14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                    <StackPanel>
-                                        <TextBlock Text="SMART (before)" FontSize="14" Foreground="#EEF0F4" Margin="0,0,0,3"/>
-                                        <TextBlock x:Name="St1PctText" Text="100%" FontFamily="Consolas" FontSize="11.5" Foreground="#8C939E"/>
-                                    </StackPanel>
-                                </StackPanel>
-                                <TextBlock x:Name="St1StatusText" Text="Done" FontSize="13.5" Foreground="#8C939E" HorizontalAlignment="Right" VerticalAlignment="Top"/>
-                            </DockPanel>
-                        </Border>
-
-                        <!-- Stage 2 -->
-                        <Border BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Padding="0,15">
-                            <DockPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <Border x:Name="St2Badge" Width="22" Height="22" CornerRadius="11" Background="#10B981" VerticalAlignment="Top" Margin="0,1,12,0">
-                                        <TextBlock Text="2" FontFamily="Consolas" FontSize="12" FontWeight="Bold" Foreground="#041F14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                    <StackPanel>
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
-                                            <TextBlock Text="Self-test" FontSize="14" Foreground="#EEF0F4" Margin="0,0,10,0"/>
-                                            <TextBlock Text="NVMe Admin 0x14 · Log 0x06" FontFamily="Consolas" FontSize="12" Foreground="#8C939E" VerticalAlignment="Center"/>
+                        <!-- Stage 1 + Stage 2 (two columns) -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Padding="0,15,12,15">
+                                <DockPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border x:Name="St1Badge" Width="22" Height="22" CornerRadius="11" Background="#10B981" VerticalAlignment="Top" Margin="0,1,12,0">
+                                            <TextBlock Text="1" FontFamily="Consolas" FontSize="12" FontWeight="Bold" Foreground="#041F14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel>
+                                            <TextBlock x:Name="St1TitleText" Text="SMART (before)" FontSize="14" Foreground="#EEF0F4" Margin="0,0,0,3"/>
+                                            <TextBlock x:Name="St1PctText" Text="100%" FontFamily="Consolas" FontSize="11.5" Foreground="#8C939E"/>
                                         </StackPanel>
-                                        <TextBlock x:Name="St2PctText" Text="100%" FontFamily="Consolas" FontSize="11.5" Foreground="#8C939E"/>
                                     </StackPanel>
-                                </StackPanel>
-                                <TextBlock x:Name="St2StatusText" Text="Done" FontSize="13.5" Foreground="#8C939E" HorizontalAlignment="Right" VerticalAlignment="Top"/>
-                            </DockPanel>
-                        </Border>
+                                    <TextBlock x:Name="St1StatusText" Text="Done" FontSize="13.5" Foreground="#8C939E" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Grid.Column="1" BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="1,0,0,1" Padding="12,15,0,15">
+                                <DockPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border x:Name="St2Badge" Width="22" Height="22" CornerRadius="11" Background="#10B981" VerticalAlignment="Top" Margin="0,1,12,0">
+                                            <TextBlock Text="2" FontFamily="Consolas" FontSize="12" FontWeight="Bold" Foreground="#041F14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                                                <TextBlock x:Name="St2TitleText" Text="Self-test" FontSize="14" Foreground="#EEF0F4" Margin="0,0,10,0"/>
+                                                <TextBlock x:Name="St2SubText" Text="NVMe Admin 0x14 · Log 0x06" FontFamily="Consolas" FontSize="12" Foreground="#8C939E" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                            <TextBlock x:Name="St2PctText" Text="100%" FontFamily="Consolas" FontSize="11.5" Foreground="#8C939E"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <TextBlock x:Name="St2StatusText" Text="Done" FontSize="13.5" Foreground="#8C939E" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                                </DockPanel>
+                            </Border>
+                        </Grid>
 
                         <!-- Stage 3: Surface Scan & Charge Leakage Forensics -->
                         <Border BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Padding="0,15">
@@ -247,8 +379,8 @@
                                         </Border>
                                         <StackPanel>
                                             <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
-                                                <TextBlock Text="Surface scan &amp; leakage verification" FontSize="14" Foreground="#EEF0F4" Margin="0,0,10,0"/>
-                                                <TextBlock Text="Read-only · 1 MB chunks + 4 KB drill-down · 5-pass cache-flushed reread" FontFamily="Consolas" FontSize="12" Foreground="#8C939E" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="St3TitleText" Text="Surface scan &amp; leakage verification" FontSize="14" Foreground="#EEF0F4" Margin="0,0,10,0"/>
+                                                <TextBlock x:Name="St3SubText" Text="Read-only · 1 MB chunks + 4 KB drill-down · 5-pass cache-flushed reread" FontFamily="Consolas" FontSize="12" Foreground="#8C939E" VerticalAlignment="Center"/>
                                             </StackPanel>
                                             <TextBlock x:Name="St3PctText" Text="100%" FontFamily="Consolas" FontSize="11.5" Foreground="#8C939E"/>
                                         </StackPanel>
@@ -259,19 +391,64 @@
                                 <!-- Inline Surface Scan Detail Box (HERO / ENLARGED) -->
                                 <Border x:Name="SurfaceDetailBox" Margin="34,14,0,0" Background="{StaticResource BgSidebar}" BorderBrush="{StaticResource BorderBrushMain}" BorderThickness="1" CornerRadius="8" Padding="20,18">
                                     <StackPanel>
+                                <!-- LIVE SPEED + TEMPERATURE HEROES (two columns) -->
+                                        <Grid Margin="0,0,0,14">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" Background="#0D0F12" BorderBrush="{StaticResource BorderBrushMain}" BorderThickness="1" CornerRadius="6" Padding="16,12" Margin="0,0,7,0">
+                                                <StackPanel>
+                                                    <DockPanel Margin="0,0,0,8">
+                                                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Bottom">
+                                                            <TextBlock x:Name="SpeedHeroValueText" Text="—" FontFamily="Consolas" FontSize="34" FontWeight="Bold" Foreground="#EEF0F4" VerticalAlignment="Bottom"/>
+                                                            <StackPanel Margin="10,0,0,4" VerticalAlignment="Bottom">
+                                                                <TextBlock x:Name="SpeedLiveUnitText" Text="GB/s AVG" FontFamily="Consolas" FontSize="12" Foreground="#22C55E" FontWeight="Bold"/>
+                                                                <TextBlock x:Name="SpeedHeroAvgText" Text="avg —" FontFamily="Consolas" FontSize="12" Foreground="#8C939E"/>
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                        <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                                                            <TextBlock x:Name="SpeedHeroMinMaxText" Text="min — · max —" FontFamily="Consolas" FontSize="12" Foreground="#8C939E" HorizontalAlignment="Right"/>
+                                                            <TextBlock x:Name="SpeedNoteText" Text="EMA 120 ms · amber = slow · red = URE" FontFamily="Consolas" FontSize="11" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right" Margin="0,2,0,0"/>
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                    <Canvas x:Name="SpeedChartCanvas" Height="160" Background="Transparent" ClipToBounds="True" SizeChanged="SpeedChart_SizeChanged"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <!-- TEMPERATURE HERO: live temp + curve during scan -->
+                                            <Border Grid.Column="1" Background="#0D0F12" BorderBrush="{StaticResource BorderBrushMain}" BorderThickness="1" CornerRadius="6" Padding="16,12" Margin="7,0,0,0">
+                                                <StackPanel>
+                                                    <DockPanel Margin="0,0,0,8">
+                                                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Bottom">
+                                                            <TextBlock x:Name="TempHeroValueText" Text="—" FontFamily="Consolas" FontSize="30" FontWeight="Bold" Foreground="#EEF0F4" VerticalAlignment="Bottom"/>
+                                                            <StackPanel Margin="10,0,0,4" VerticalAlignment="Bottom">
+                                                                <TextBlock x:Name="TempLiveUnitText" Text="°C LIVE" FontFamily="Consolas" FontSize="12" Foreground="#FBBF24" FontWeight="Bold"/>
+                                                                <TextBlock x:Name="TempHeroPeakText" Text="peak —" FontFamily="Consolas" FontSize="12" Foreground="#8C939E"/>
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                        <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                                                            <TextBlock x:Name="TempHeroMinMaxText" Text="min — · max —" FontFamily="Consolas" FontSize="12" Foreground="#8C939E" HorizontalAlignment="Right"/>
+                                                            <TextBlock x:Name="TempNoteText" Text="pause ≥ 72 °C · resume ≤ 58 °C" FontFamily="Consolas" FontSize="11" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right" Margin="0,2,0,0"/>
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                    <Canvas x:Name="TempChartCanvas" Height="160" Background="Transparent" ClipToBounds="True" SizeChanged="TempChart_SizeChanged"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
                                         <DockPanel Margin="0,0,0,12">
-                                            <TextBlock Text="SURFACE MAP — READ-ONLY VERIFY" FontFamily="Consolas" FontSize="13" Foreground="#EEF0F4" FontWeight="Bold"/>
+                                            <TextBlock x:Name="SurfaceMapTitleText" Text="SURFACE MAP — READ-ONLY VERIFY" FontFamily="Consolas" FontSize="13" Foreground="#EEF0F4" FontWeight="Bold"/>
                                             <TextBlock x:Name="SurfaceRangeMetaText" Text="LBA 0 .. 976,773,167 (500.1 GB) · 3.41 GB/s avg" FontFamily="Consolas" FontSize="12.5" Foreground="#8C939E" HorizontalAlignment="Right"/>
                                         </DockPanel>
                                         <TextBlock x:Name="CellHoverInfoText" Text="Hover block to inspect LBA &amp; read-retry signature" FontFamily="Consolas" FontSize="13" Foreground="#8C939E" Margin="0,0,0,10"/>
 
                                         <!-- 1024-Cell FINE Block Map (64x16, small squares) -->
-                                        <UniformGrid x:Name="BlockMapUniformGrid" Rows="16" Columns="64" Height="240" Margin="0,0,0,14"/>
+                                        <UniformGrid x:Name="BlockMapUniformGrid" Rows="16" Columns="64" Height="300" Margin="0,0,0,14"/>
 
                                         <!-- Legend -->
                                         <Border BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Padding="0,0,0,12" Margin="0,0,0,14">
                                             <DockPanel>
-                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock x:Name="PeakTempText" Text="Peak temp: 56 °C (No thermal throttling)" FontFamily="Consolas" FontSize="12.5" Foreground="#8C939E" HorizontalAlignment="Right" VerticalAlignment="Center" DockPanel.Dock="Right" Margin="16,0,0,0"/>
+                                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                     <Border Width="12" Height="12" CornerRadius="3" Background="#10B981" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                                     <TextBlock x:Name="LegendFastText" Text="&lt;1ms healthy (476,890)" FontFamily="Consolas" FontSize="12.5" Foreground="#8C939E" Margin="0,0,18,0"/>
 
@@ -283,16 +460,15 @@
 
                                                     <Border Width="12" Height="12" CornerRadius="3" Background="#EF4444" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                                     <TextBlock x:Name="LegendBadText" Text="Unrecoverable URE (3)" FontFamily="Consolas" FontSize="12.5" Foreground="#F87171"/>
-                                                </StackPanel>
-                                                <TextBlock x:Name="PeakTempText" Text="Peak temp: 56 °C (No thermal throttling)" FontFamily="Consolas" FontSize="12.5" Foreground="#8C939E" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                                </WrapPanel>
                                             </DockPanel>
                                         </Border>
 
                                         <!-- Slow & Bad Block Forensics Table Header -->
                                         <DockPanel Margin="0,0,0,10">
-                                            <TextBlock Text="Slow &amp; bad block forensics — 5-pass reread with 64 MB controller cache eviction" FontSize="14" Foreground="#EEF0F4" FontWeight="Medium"/>
+                                            <TextBlock x:Name="ForTitleText" Text="Slow &amp; bad block forensics — 5-pass reread with 64 MB controller cache eviction" FontSize="14" Foreground="#EEF0F4" FontWeight="Medium"/>
                                         </DockPanel>
-                                        <TextBlock Text="Distinguishes NAND charge leakage (Vth drift) from transient OS/GC jitter" FontFamily="Consolas" FontSize="12" Foreground="#8C939E" Margin="0,0,0,10"/>
+                                        <TextBlock x:Name="ForSubText" Text="Distinguishes NAND charge leakage (Vth drift) from transient OS/GC jitter" FontFamily="Consolas" FontSize="12" Foreground="#8C939E" Margin="0,0,0,10"/>
 
                                         <Border BorderBrush="{StaticResource BorderBrushMain}" BorderThickness="0,0,0,1" Padding="4,6">
                                             <Grid>
@@ -304,12 +480,12 @@
                                                     <ColumnDefinition Width="0.95*"/>
                                                     <ColumnDefinition Width="1.75*"/>
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Grid.Column="0" Text="LBA / File" FontFamily="Consolas" FontSize="12" Foreground="#8C939E"/>
-                                                <TextBlock Grid.Column="1" Text="Scan" FontFamily="Consolas" FontSize="12" Foreground="#8C939E"/>
-                                                <TextBlock Grid.Column="2" Text="5-Pass Cache-Flushed Reread (ms)" FontFamily="Consolas" FontSize="12" Foreground="#8C939E"/>
-                                                <TextBlock Grid.Column="3" Text="Est. ECC / Rereads" FontFamily="Consolas" FontSize="12" Foreground="#8C939E"/>
-                                                <TextBlock Grid.Column="4" Text="Write Age" FontFamily="Consolas" FontSize="12" Foreground="#8C939E"/>
-                                                <TextBlock Grid.Column="5" Text="Diagnosis" FontFamily="Consolas" FontSize="12" Foreground="#8C939E"/>
+                                                <TextBlock x:Name="ForLbaText" Grid.Column="0" Text="LBA / File" FontFamily="Consolas" FontSize="12" Foreground="#8C939E"/>
+                                                <TextBlock x:Name="ForScanText" Grid.Column="1" Text="Scan" FontFamily="Consolas" FontSize="12" Foreground="#8C939E"/>
+                                                <TextBlock x:Name="ForPassesText" Grid.Column="2" Text="5-Pass Cache-Flushed Reread (ms)" FontFamily="Consolas" FontSize="12" Foreground="#8C939E"/>
+                                                <TextBlock x:Name="ForEccText" Grid.Column="3" Text="Est. ECC / Rereads" FontFamily="Consolas" FontSize="12" Foreground="#8C939E"/>
+                                                <TextBlock x:Name="ForAgeText" Grid.Column="4" Text="Write Age" FontFamily="Consolas" FontSize="12" Foreground="#8C939E"/>
+                                                <TextBlock x:Name="ForDiagText" Grid.Column="5" Text="Diagnosis" FontFamily="Consolas" FontSize="12" Foreground="#8C939E"/>
                                             </Grid>
                                         </Border>
 
@@ -319,49 +495,54 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Stage 4 -->
-                        <Border BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Padding="0,15">
-                            <DockPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <Border x:Name="St4Badge" Width="22" Height="22" CornerRadius="11" Background="#10B981" VerticalAlignment="Top" Margin="0,1,12,0">
-                                        <TextBlock Text="4" FontFamily="Consolas" FontSize="12" FontWeight="Bold" Foreground="#041F14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                    <StackPanel>
-                                        <TextBlock Text="SMART (after)" FontSize="14" Foreground="#EEF0F4" Margin="0,0,0,3"/>
-                                        <TextBlock x:Name="St4PctText" Text="100%" FontFamily="Consolas" FontSize="11.5" Foreground="#8C939E"/>
+                        <!-- Stage 4 + Stage 5 (two columns) -->
+                        <Grid Margin="0,0,0,38">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Padding="0,15,12,15">
+                                <DockPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border x:Name="St4Badge" Width="22" Height="22" CornerRadius="11" Background="#10B981" VerticalAlignment="Top" Margin="0,1,12,0">
+                                            <TextBlock Text="4" FontFamily="Consolas" FontSize="12" FontWeight="Bold" Foreground="#041F14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel>
+                                            <TextBlock x:Name="St4TitleText" Text="SMART (after)" FontSize="14" Foreground="#EEF0F4" Margin="0,0,0,3"/>
+                                            <TextBlock x:Name="St4PctText" Text="100%" FontFamily="Consolas" FontSize="11.5" Foreground="#8C939E"/>
+                                        </StackPanel>
                                     </StackPanel>
-                                </StackPanel>
-                                <TextBlock x:Name="St4StatusText" Text="Done" FontSize="13.5" Foreground="#8C939E" HorizontalAlignment="Right" VerticalAlignment="Top"/>
-                            </DockPanel>
-                        </Border>
+                                    <TextBlock x:Name="St4StatusText" Text="Done" FontSize="13.5" Foreground="#8C939E" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                                </DockPanel>
+                            </Border>
 
-                        <!-- Stage 5 -->
-                        <Border BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Padding="0,15" Margin="0,0,0,38">
-                            <DockPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <Border x:Name="St5Badge" Width="22" Height="22" CornerRadius="11" Background="#10B981" VerticalAlignment="Top" Margin="0,1,12,0">
-                                        <TextBlock Text="5" FontFamily="Consolas" FontSize="12" FontWeight="Bold" Foreground="#041F14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                    <StackPanel>
-                                        <TextBlock Text="Verdict" FontSize="14" Foreground="#EEF0F4" Margin="0,0,0,3"/>
-                                        <TextBlock x:Name="St5PctText" Text="100%" FontFamily="Consolas" FontSize="11.5" Foreground="#8C939E"/>
+                            <Border Grid.Column="1" BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="1,0,0,1" Padding="12,15,0,15">
+                                <DockPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border x:Name="St5Badge" Width="22" Height="22" CornerRadius="11" Background="#10B981" VerticalAlignment="Top" Margin="0,1,12,0">
+                                            <TextBlock Text="5" FontFamily="Consolas" FontSize="12" FontWeight="Bold" Foreground="#041F14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel>
+                                            <TextBlock x:Name="St5TitleText" Text="Verdict" FontSize="14" Foreground="#EEF0F4" Margin="0,0,0,3"/>
+                                            <TextBlock x:Name="St5PctText" Text="100%" FontFamily="Consolas" FontSize="11.5" Foreground="#8C939E"/>
+                                        </StackPanel>
                                     </StackPanel>
-                                </StackPanel>
-                                <TextBlock x:Name="St5StatusText" Text="Done" FontSize="13.5" Foreground="#8C939E" HorizontalAlignment="Right" VerticalAlignment="Top"/>
-                            </DockPanel>
-                        </Border>
+                                    <TextBlock x:Name="St5StatusText" Text="Done" FontSize="13.5" Foreground="#8C939E" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                                </DockPanel>
+                            </Border>
+                        </Grid>
 
                         <!-- RUN HISTORY -->
-                        <TextBlock Text="Run history" FontSize="13.5" Foreground="#EEF0F4" Margin="0,0,0,12"/>
+                        <TextBlock x:Name="RunHistoryTitleText" Text="Run history" FontSize="13.5" Foreground="#EEF0F4" Margin="0,0,0,12"/>
                         <StackPanel x:Name="RunHistoryListPanel"/>
                     </StackPanel>
 
                     <!-- ===================================================== -->
                     <!-- VIEW 2: DASHBOARD                                     -->
                     <!-- ===================================================== -->
-                    <StackPanel x:Name="ViewDashboardPanel" Visibility="Collapsed">
-                        <TextBlock Text="NVMe Drives" FontSize="22" FontWeight="Medium" Foreground="#EEF0F4" Margin="0,0,0,4"/>
-                        <TextBlock Text="Select an NVMe drive to inspect or execute a 5-stage read-only verification run"
+                    <StackPanel x:Name="ViewDashboardPanel" Visibility="Visible">
+                        <TextBlock x:Name="DashTitleText" Text="NVMe Drives" FontSize="22" FontWeight="Medium" Foreground="#EEF0F4" Margin="0,0,0,4"/>
+                        <TextBlock x:Name="DashSubText" Text="Select an NVMe drive to inspect or execute a 5-stage read-only verification run"
                                    FontFamily="Consolas" FontSize="13" Foreground="#8C939E" Margin="0,0,0,24"/>
 
                         <Border BorderBrush="{StaticResource BorderBrushMain}" BorderThickness="0,1,0,0">
@@ -373,8 +554,8 @@
                     <!-- VIEW 3: SETTINGS                                      -->
                     <!-- ===================================================== -->
                     <StackPanel x:Name="ViewSettingsPanel" Visibility="Collapsed">
-                        <TextBlock Text="Settings" FontSize="22" FontWeight="Medium" Foreground="#EEF0F4" Margin="0,0,0,4"/>
-                        <TextBlock Text="Configure the 5-stage read-only verification pipeline and NAND charge leakage forensics"
+                        <TextBlock x:Name="SetTitleText" Text="Settings" FontSize="22" FontWeight="Medium" Foreground="#EEF0F4" Margin="0,0,0,4"/>
+                        <TextBlock x:Name="SetSubText" Text="Configure the 5-stage read-only verification pipeline and NAND charge leakage forensics"
                                    FontFamily="Consolas" FontSize="13" Foreground="#8C939E" Margin="0,0,0,24"/>
 
                         <Border BorderBrush="{StaticResource BorderBrushMain}" BorderThickness="0,1,0,0">
@@ -382,11 +563,11 @@
                                 <Border BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Padding="0,16">
                                     <DockPanel>
                                         <StackPanel>
-                                            <TextBlock Text="Write-protection hardware/software lock" FontSize="14" FontWeight="Medium"/>
-                                            <TextBlock Text="Enforce GENERIC_READ handles and block all write/format/trim NVMe opcodes in ReadOnlyGuard" FontFamily="Consolas" FontSize="12.5" Foreground="#8C939E" Margin="0,2,0,0"/>
+                                            <TextBlock x:Name="SetLockTitleText" Text="Write-protection hardware/software lock" FontSize="14" FontWeight="Medium"/>
+                                            <TextBlock x:Name="SetLockDescText" Text="Enforce GENERIC_READ handles and block all write/format/trim NVMe opcodes in ReadOnlyGuard" FontFamily="Consolas" FontSize="12.5" Foreground="#8C939E" Margin="0,2,0,0"/>
                                         </StackPanel>
                                         <Border Background="#2410B981" CornerRadius="5" Padding="10,3" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                            <TextBlock Text="Always active (Hardcoded)" Foreground="#34D399" FontSize="12" FontWeight="Medium"/>
+                                            <TextBlock x:Name="SetLockBadgeText" Text="Always active (Hardcoded)" Foreground="#34D399" FontSize="12" FontWeight="Medium"/>
                                         </Border>
                                     </DockPanel>
                                 </Border>
@@ -394,18 +575,18 @@
                                 <Border BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Padding="0,16">
                                     <DockPanel>
                                         <StackPanel>
-                                            <TextBlock Text="Stage 2 — Hardware Self-test mode" FontSize="14" FontWeight="Medium"/>
-                                            <TextBlock Text="NVMe Admin Command 0x14 + Log Page 0x06 check executed before surface scan" FontFamily="Consolas" FontSize="12.5" Foreground="#8C939E" Margin="0,2,0,0"/>
+                                            <TextBlock x:Name="SetDstTitleText" Text="Stage 2 — Hardware Self-test mode" FontSize="14" FontWeight="Medium"/>
+                                            <TextBlock x:Name="SetDstDescText" Text="NVMe Admin Command 0x14 + Log Page 0x06 check executed before surface scan" FontFamily="Consolas" FontSize="12.5" Foreground="#8C939E" Margin="0,2,0,0"/>
                                         </StackPanel>
-                                        <TextBlock Text="Short DST (0x1 — ~2 min)" FontFamily="Consolas" FontSize="12.5" Foreground="#EEF0F4" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="SetDstValueText" Text="Short DST (0x1 — ~2 min)" FontFamily="Consolas" FontSize="12.5" Foreground="#EEF0F4" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                     </DockPanel>
                                 </Border>
 
                                 <Border BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Padding="0,16">
                                     <DockPanel>
                                         <StackPanel>
-                                            <TextBlock Text="Stage 3 — Surface scan disk coverage (25% – 100%)" FontSize="14" FontWeight="Medium"/>
-                                            <TextBlock Text="Percentage of LBA capacity to scan in 25% steps (25%, 50%, 75%, 100% full disk)" FontFamily="Consolas" FontSize="12.5" Foreground="#8C939E" Margin="0,2,0,0"/>
+                                            <TextBlock x:Name="SetCovTitleText" Text="Stage 3 — Surface scan disk coverage (25% – 100%)" FontSize="14" FontWeight="Medium"/>
+                                            <TextBlock x:Name="SetCovDescText" Text="Percentage of LBA capacity to scan in 25% steps (25%, 50%, 75%, 100% full disk)" FontFamily="Consolas" FontSize="12.5" Foreground="#8C939E" Margin="0,2,0,0"/>
                                         </StackPanel>
                                         <Button x:Name="SettingsScanPercentBtn" Content="100% (Full disk · Step 25%)" Style="{StaticResource MinimalButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="ScanPercent_Click"/>
                                     </DockPanel>
@@ -414,20 +595,40 @@
                                 <Border BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Padding="0,16">
                                     <DockPanel>
                                         <StackPanel>
-                                            <TextBlock Text="Stage 3 — Slow-block charge leakage forensics" FontSize="14" FontWeight="Medium"/>
-                                            <TextBlock Text="Perform 5-pass reread with 64 MB controller SRAM/DRAM cache eviction on blocks &gt; 10 ms" FontFamily="Consolas" FontSize="12.5" Foreground="#8C939E" Margin="0,2,0,0"/>
+                                            <TextBlock x:Name="SetForTitleText" Text="Stage 3 — Slow-block charge leakage forensics" FontSize="14" FontWeight="Medium"/>
+                                            <TextBlock x:Name="SetForDescText" Text="Perform 5-pass reread with 64 MB controller SRAM/DRAM cache eviction on blocks &gt; 10 ms" FontFamily="Consolas" FontSize="12.5" Foreground="#8C939E" Margin="0,2,0,0"/>
                                         </StackPanel>
-                                        <TextBlock Text="5-Pass Reread + 64 MB Cache Evict + NTFS Write-Age" FontFamily="Consolas" FontSize="12.5" Foreground="#34D399" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="SetForValueText" Text="5-Pass Reread + 64 MB Cache Evict + NTFS Write-Age" FontFamily="Consolas" FontSize="12.5" Foreground="#34D399" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                     </DockPanel>
                                 </Border>
 
                                 <Border BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Padding="0,16">
                                     <DockPanel>
                                         <StackPanel>
-                                            <TextBlock Text="Thermal cool-down auto-pause" FontSize="14" FontWeight="Medium"/>
-                                            <TextBlock Text="Pause surface scan when composite temperature reaches 72 °C to prevent thermal throttling false positives" FontFamily="Consolas" FontSize="12.5" Foreground="#8C939E" Margin="0,2,0,0"/>
+                                            <TextBlock x:Name="SetLangTitleText" Text="Interface language" FontSize="14" FontWeight="Medium"/>
+                                            <TextBlock x:Name="SetLangDescText" Text="Applies immediately to menus, views and new reports" FontFamily="Consolas" FontSize="12.5" Foreground="#8C939E" Margin="0,2,0,0"/>
                                         </StackPanel>
-                                        <TextBlock Text="Pause ≥ 72 °C / Resume ≤ 58 °C" FontFamily="Consolas" FontSize="12.5" Foreground="#EEF0F4" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                        <ComboBox x:Name="LanguageComboBox" Width="170" HorizontalAlignment="Right" VerticalAlignment="Center" SelectionChanged="LanguageComboBox_SelectionChanged"/>
+                                    </DockPanel>
+                                </Border>
+
+                                <Border BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Padding="0,16">
+                                    <DockPanel>
+                                        <StackPanel>
+                                            <TextBlock x:Name="SetThermalTitleText" Text="Thermal cool-down auto-pause" FontSize="14" FontWeight="Medium"/>
+                                            <TextBlock x:Name="SetThermalDescText" Text="Pause surface scan when composite temperature reaches 72 °C to prevent thermal throttling false positives" FontFamily="Consolas" FontSize="12.5" Foreground="#8C939E" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="SetThermalValueText" Text="Pause ≥ 72 °C / Resume ≤ 58 °C" FontFamily="Consolas" FontSize="12.5" Foreground="#EEF0F4" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </Border>
+
+                                <Border BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Padding="0,16">
+                                    <DockPanel>
+                                        <StackPanel>
+                                            <TextBlock x:Name="SetPrioTitleText" Text="High process priority during scan" FontSize="14" FontWeight="Medium"/>
+                                            <TextBlock x:Name="SetPrioDescText" Text="Fewer OS interruptions, smoother speed curve (restored after the run)" FontFamily="Consolas" FontSize="12.5" Foreground="#8C939E" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                        <CheckBox x:Name="PriorityCheckBox" Content="Enabled" FontSize="12.5" Foreground="#EEF0F4" HorizontalAlignment="Right" VerticalAlignment="Center" IsChecked="True" Checked="PriorityCheckBox_Changed" Unchecked="PriorityCheckBox_Changed"/>
                                     </DockPanel>
                                 </Border>
                             </StackPanel>
@@ -438,8 +639,8 @@
                     <!-- VIEW 4: AUDIT                                         -->
                     <!-- ===================================================== -->
                     <StackPanel x:Name="ViewAuditPanel" Visibility="Collapsed">
-                        <TextBlock Text="Audit log" FontSize="22" FontWeight="Medium" Foreground="#EEF0F4" Margin="0,0,0,4"/>
-                        <TextBlock Text="Immutable record of executed NVMe IOCTLs and 5-stage read-only verification runs"
+                        <TextBlock x:Name="AuditTitleText" Text="Audit log" FontSize="22" FontWeight="Medium" Foreground="#EEF0F4" Margin="0,0,0,4"/>
+                        <TextBlock x:Name="AuditSubText" Text="Immutable record of executed NVMe IOCTLs and 5-stage read-only verification runs"
                                    FontFamily="Consolas" FontSize="13" Foreground="#8C939E" Margin="0,0,0,24"/>
 
                         <Border BorderBrush="{StaticResource BorderBrushMain}" BorderThickness="0,0,0,1" Padding="0,9">
@@ -450,10 +651,10 @@
                                     <ColumnDefinition Width="4.8*"/>
                                     <ColumnDefinition Width="1.2*"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="Timestamp" FontFamily="Consolas" FontSize="13" Foreground="#8C939E"/>
-                                <TextBlock Grid.Column="1" Text="Serial" FontFamily="Consolas" FontSize="13" Foreground="#8C939E"/>
-                                <TextBlock Grid.Column="2" Text="Operation / Pipeline" FontFamily="Consolas" FontSize="13" Foreground="#8C939E"/>
-                                <TextBlock Grid.Column="3" Text="Verdict" FontFamily="Consolas" FontSize="13" Foreground="#8C939E"/>
+                                <TextBlock x:Name="AuditTimeText" Grid.Column="0" Text="Timestamp" FontFamily="Consolas" FontSize="13" Foreground="#8C939E"/>
+                                <TextBlock x:Name="AuditSerialText" Grid.Column="1" Text="Serial" FontFamily="Consolas" FontSize="13" Foreground="#8C939E"/>
+                                <TextBlock x:Name="AuditOpText" Grid.Column="2" Text="Operation / Pipeline" FontFamily="Consolas" FontSize="13" Foreground="#8C939E"/>
+                                <TextBlock x:Name="AuditVerdictText" Grid.Column="3" Text="Verdict" FontFamily="Consolas" FontSize="13" Foreground="#8C939E"/>
                             </Grid>
                         </Border>
 

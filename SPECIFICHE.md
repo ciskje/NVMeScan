@@ -42,6 +42,9 @@ Invece di costringere l'utente a interpretare decine di grafici sparsi, **NVMeSc
 - **Modalità NVMe Native Verify (`0x0C`)**: se supportata dal controller (`ONCS` bit 7), ordina al controller SSD di verificare internamente tutti i blocchi NAND senza trasferire il payload sul bus PCIe.
 - **Auto Drill-Down a 4 KB**: se un chunk da 1 MB restituisce errore I/O o supera la soglia di latenza (`> 10 ms`), lo scanner isola i singoli blocchi da **4 KB** responsabili del rallentamento e li invia all'**Analisi Forense Charge Leakage & Read-Retry** (vedi Sezione 3).
 - **Protezione Termica (Auto Cool-Down)**: se la temperatura durante il Surface Scan raggiunge la soglia di sicurezza (default `72 °C`), la scansione va in pausa finché la NAND non scende a `58 °C`, evitando sia il *Thermal Throttling* (falsi blocchi lenti) sia stress termico.
+- **Misura del Picco Massimo (Peak Burst, `RunRecord.PeakSpeedMbps`)**: prima dello scan forense (single-queue `QD=1`, che sottostima i drive Gen4/Gen5), 4–8 handle indipendenti leggono regioni disgiunte da 256 MB in parallelo (`QD=8`, `NO_BUFFERING`); il throughput aggregato su wall-time è la **massima velocità sequenziale reale**, mostrata nell'hero (`min · max · peak`) e nel report TXT. La media (`AvgSpeedMbps`) resta calcolata solo sul tempo di lettura attiva (pause di cool-down escluse).
+- **Supporto ATA (`DriveKind.Ata`: SATA SSD/HDD, PATA, USB con passthrough)**: `IDENTIFY DEVICE` + `SMART READ DATA/THRESHOLDS/STATUS` via `IOCTL_ATA_PASS_THROUGH_DIRECT` (sola lettura). Lo Stage 2 verifica stato SMART + soglie (nessun self-test eseguito); il diff SMART usa gli attributi (`5/187/196/197/198/199/184/188/temperatura`); i blocchi lenti persistenti ai reread diventano `Settore lento (meccanico)` (`Warn`), mai leakage NAND; crescite di riallocati/pending e SMART fallito danno `Fail`. La scansione resta identica (lettura raw + drill-down 4 KB).
+- **Grafico Velocità Live (hero)**: throughput EMA per-chunk campionato ogni ~120 ms (`RunRecord.SpeedHistory`, cap 2000 con decimazione), con valore live/avg/min/max e marker verticali dove emergono blocchi lenti (ambra) o URE (rossi). Un crollo a V con marker ambra = zona con reread; crollo a ~0 con marker rosso = settore illeggibile. La velocità live appare in un solo posto (hero card).
 
 ---
 
@@ -89,10 +92,12 @@ Il motore di valutazione emette `Pass`, `Warn` o `Fail` secondo una matrice dete
 | :--- | :--- | :--- |
 | `Bad blocks (URE) > 0` nel Surface Scan | **`Fail`** | Settori LBA illeggibili / dati corrotti |
 | `Δ Media errors > 0` tra SMART Before e After | **`Fail`** | Errori ECC non recuperabili emersi durante la lettura |
+| `Δ Error Log Entries > 0` (nuova voce in Log `0x01`) | **`Fail`** | Il firmware ha registrato un nuovo errore (con SQID/Status Code) |
 | `Self-test != 0x0` (Fallito) | **`Fail`** | Diagnostica interna del firmware fallita |
 | `Δ Available spare < 0` o `Spare <= Threshold` | **`Fail`** | Consumo di blocchi di riserva / esaurimento imminente |
 | `Critical Warning != 0x00` (byte 0 Log `0x02`) | **`Fail`** | Flag critico hardware attivato dal controller |
 | `Oxide cell wear > 0` (5-pass reread alto su dati recenti) | **`Fail`** | Cella NAND con ossido usurato che non trattiene carica |
+| `Windows disk events durante la scansione > 0` (ID 129/153/154/7/51/55 sul PhysicalDrive) | **`Warn`** | L'OS ha visto retry/timeout I/O mentre leggevamo: corrobora i rallentamenti NAND |
 | `Charge leakage (Retention) > 0` (5-pass reread su dati vecchi) | **`Warn`** | Cella con perdita di carica nel tempo (recuperabile con refresh) |
 | `Δ Error Log Entries > 0` o `Δ CRC Errors > 0` | **`Warn`** | Errori transitori di protocollo/bus PCIe registrati |
 | `0 Bad blocks`, `0 Leakage`, `Δ Errori = 0`, `Self-test Pass` | **`Pass`** | Superficie NAND e controller verificati al 100% |
@@ -115,14 +120,16 @@ Il motore di valutazione emette `Pass`, `Warn` o `Fail` secondo una matrice dete
   - **Link di navigazione (`← Back to dashboard`)**: Azzurro `#60A5FA`.
 
 ### 5.2 Struttura di Navigazione
-L'applicazione ha una **Sidebar fissa a sinistra** (`210px`) con 3 sole voci essenziali e una **Topbar** minimale con il logo `nvmedoctor`, l'icona circolare dell'impulso e l'indicatore `Read-only`:
+L'applicazione ha una **Sidebar fissa a sinistra** (`210px`) con 3 sole voci essenziali e una **Topbar** minimale con il logo `NVMeScan`, l'icona circolare dell'impulso e l'indicatore `Read-only`. Icona programma: `src/icon.ico` (SSD cartoon con lente + battito, multi-size 16–256).
+Il contenuto centrale è **fluido**: griglia senza larghezza fissa (`MaxWidth 1120` + `Stretch`), titolo con ellipsis, sottotitolo con wrap e pulsanti header in `WrapPanel` — niente più ritagli alla prima apertura.
 
 1. **`Dashboard`**: elenco pulito di tutti i drive NVMe rilevati nel sistema con stato dell'ultima run, temperatura attuale e pulsante rapido `Inspect`.
 2. **`Vista Dettaglio Drive`**:
    - Link `← Back to dashboard`
    - Intestazione Drive: **Modello SSD** + Badge Verdetto (`Fail` / `Warn` / `Pass`) + Sottotitolo monospace (`Seriale · Capacità GB · PCIe Gen · Firmware`).
-   - Sezione **`Latest run — SMART diff` (compressa / espandibile)**: card compatta con conteggio modifiche (`N changes · top delta`) + pulsante `Show details` / `Hide details` che espande la tabella completa a 4 colonne (`Metric`, `Before`, `After`, `Δ`).
-   - Sezione **`Stage timeline`**: lista verticale numerata dei 5 stadi (`1 SMART (before)`, `2 Self-test`, `3 Surface scan & leakage verification`, `4 SMART (after)`, `5 Verdict`), con **mappa surface hero fine (1024 celle 64x16, H=240)** e tabella **5-Pass Cache-Flushed Reread (Charge Leakage vs Oxide Wear)** in evidenza.
+   - Sezione **`Latest run — SMART diff` (compressa / espandibile)**: card compatta con conteggio modifiche (`N changes · top delta`) + pulsante `Show details` / `Hide details` che espande la tabella completa (`Before | After | Δ`): 16 righe — contatori SMART estesi (Unsafe Shutdowns, Power Cycles, Data Units R/W, Host R/W Commands, Controller Busy Time) + riga `Windows disk events during scan`.
+   - Velocità **live + media** nella meta-riga della mappa (`live` = EMA per-chunk, `avg` = cumulativa) e nel testo di avanzamento dello Stage 3.
+   - Sezione **`Stage timeline`**: lista verticale numerata dei 5 stadi (`1 SMART (before)`, `2 Self-test`, `3 Surface scan & leakage verification`, `4 SMART (after)`, `5 Verdict`), con **hero grafico velocità live (valore + curva EMA + marker slow/URE) in primo piano**, **mappa surface hero fine (1024 celle 64x16, H=240)** e tabella **5-Pass Cache-Flushed Reread (Charge Leakage vs Oxide Wear)** in evidenza.
    - Avvio sempre con privilegi Amministratore (`app.manifest: requireAdministrator` + self-elevation in `debug.bat`): necessario per raw LBA read su `\\.\PhysicalDriveN`.
    - Sezione **`Run history`**: storico cronologico delle esecuzioni precedenti sul drive.
 3. **`Settings`**: configurazione dei parametri di scansione (Chunk size `1 MB` / `4 MB`, Modalità `Direct Read` vs `NVMe Verify 0x0C`, Numero di reread con cache-flush `5 pass`, Soglia Auto Cool-Down `72 °C`).
@@ -132,7 +139,7 @@ L'applicazione ha una **Sidebar fissa a sinistra** (`210px`) con 3 sole voci ess
 
 ```text
 +------------------+------------------------------------------------------------------------------------------+
-|                  |  (∿) nvmedoctor                                                   [🔒 Read-only]     ●   |
+|                  |  (∿) NVMeScan                                                   [🔒 Read-only]     ●   |
 |  Dashboard       +------------------------------------------------------------------------------------------+
 |                  |                                                                                          |
 |  Settings        |  ← Back to dashboard                                                                     |

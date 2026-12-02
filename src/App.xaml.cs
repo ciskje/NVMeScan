@@ -78,8 +78,30 @@ public partial class App : Application
             throw new Exception("Self-test failed: No drives enumerated.");
 
         var demoRun = ScanPipeline.CreateReferenceDemoRun(drives.Last());
-        if (demoRun.SmartDiff.Count != 9 || demoRun.Verdict != RunVerdict.Fail)
+        if (demoRun.SmartDiff.Count != 16 || demoRun.Verdict != RunVerdict.Fail)
             throw new Exception("Self-test failed: Reference SMART diff or verdict mismatch.");
+
+        // 4. Windows disk-event probe must never throw (best-effort, read-only)
+        var probeResult = WindowsDiskEvents.QuerySince(0, DateTime.UtcNow.AddMinutes(-1));
+        if (probeResult is null)
+            throw new Exception("Self-test failed: WindowsDiskEvents returned null.");
+
+        // 5. Speed history: synthetic demo data present, marks in range, trim cap holds
+        if (demoRun.SpeedHistory.Count == 0)
+            throw new Exception("Self-test failed: demo run has no SpeedHistory.");
+        if (demoRun.SpeedEventMarks.Any(m => m.SampleIndex < 0 || m.SampleIndex >= demoRun.SpeedHistory.Count))
+            throw new Exception("Self-test failed: SpeedEventMark out of range.");
+        var trimRun = new RunRecord { LiveSpeedMbps = 3000 };
+        for (int i = 0; i < ScanPipeline.MaxSpeedSamples + 500; i++)
+        {
+            trimRun.LiveSpeedMbps = 3000 + (i % 100);
+            ScanPipeline.AppendSpeedSample(trimRun, i * 120L);
+            if (i % 300 == 0) trimRun.SpeedEventMarks.Add(new SpeedEventMark { SampleIndex = trimRun.SpeedHistory.Count - 1, IsBad = false });
+        }
+        if (trimRun.SpeedHistory.Count > ScanPipeline.MaxSpeedSamples)
+            throw new Exception("Self-test failed: SpeedHistory exceeded cap.");
+        if (trimRun.SpeedEventMarks.Any(m => m.SampleIndex < 0 || m.SampleIndex >= trimRun.SpeedHistory.Count))
+            throw new Exception("Self-test failed: trimmed SpeedEventMark out of range.");
 
         string reportPath = Path.Combine(AppContext.BaseDirectory, "self-test-ok.txt");
         File.WriteAllText(reportPath,

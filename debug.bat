@@ -2,15 +2,8 @@
 setlocal
 pushd "%~dp0"
 
-:: Self-elevate: raw LBA read richiede Admin (manifest requireAdministrator)
-net session >nul 2>&1
-if %errorlevel% neq 0 (
-    echo [NVMeScan] Richiesta privilegi Amministratore...
-    powershell -NoProfile -Command "Start-Process '%~f0' -Verb runas"
-    popd
-    exit /b 0
-)
-
+:: Niente self-elevation qui: l'exe ha manifest requireAdministrator e mostra
+:: un unico UAC all'avvio. (Il vecchio self-elevate causava un doppio UAC.)
 echo [NVMeScan] Compilazione versione Debug...
 dotnet build "src\NVMeScan.csproj" -c Debug
 if errorlevel 1 (

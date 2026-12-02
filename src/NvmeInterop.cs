@@ -94,6 +94,7 @@ public static class NvmeInterop
     private const int NVMeDataTypeLogPage = 2;
 
     private const int NVME_IDENTIFY_CNS_CONTROLLER = 1;
+    private const int NVME_LOG_PAGE_ERROR_INFO = 0x01;
     private const int NVME_LOG_PAGE_HEALTH_INFO = 0x02;
     private const int NVME_LOG_PAGE_DEVICE_SELF_TEST = 0x06;
 
@@ -162,38 +163,50 @@ public static class NvmeInterop
             bool isNvme = QueryStorageDescriptor(hMeta, info);
             QueryNvmeIdentifyController(hMeta, info);
 
-            if (TryQueryNvmeSmartLog(hMeta, out var smart))
+            if (TryQueryNvmeSmartLog(hMeta, out var smart) && smart != null)
             {
+                info.Kind = DriveKind.Nvme;
+                info.IsSsd = true;
+                info.InterfaceLabel = string.IsNullOrWhiteSpace(info.NvmeVersion) ? "NVMe" : $"NVMe {info.NvmeVersion}";
                 info.CurrentTempCelsius = smart.TemperatureCelsius;
                 info.LastVerdict = (smart.MediaErrors > 0 || smart.CriticalWarning != 0)
                     ? RunVerdict.Fail
                     : (smart.PercentageUsed > 85 ? RunVerdict.Warn : RunVerdict.Pass);
-                info.LastSummary = $"Temp {smart.TemperatureCelsius} °C · Spare {smart.AvailableSparePct}% · Media errors: {smart.MediaErrors} · POH: {smart.PowerOnHours} h";
+                info.LastSummary = L10n.T("Dash.Summary", smart.TemperatureCelsius, smart.AvailableSparePct, smart.MediaErrors, smart.PowerOnHours);
+                list.Add(info);
+                continue;
             }
 
-            if (info.CapacityBytes > 0 || isNvme)
+            // ATA fallback: SATA SSD/HDD, PATA, and USB bridges that pass commands through.
+            if (AtaInterop.TryQueryAtaSmartLog(hMeta, out var ata) && ata != null &&
+                AtaInterop.TryIdentifyDevice(hMeta, out var ataId))
+            {
+                info.Kind = DriveKind.Ata;
+                info.IsSsd = ataId.IsSsd;
+                info.Model = ataId.Model;
+                info.Serial = ataId.Serial;
+                info.Firmware = ataId.Firmware;
+                if (ataId.CapacityBytes > 0)
+                {
+                    info.CapacityBytes = ataId.CapacityBytes;
+                    info.TotalLba = ataId.CapacityBytes / Math.Max(512, info.SectorSize);
+                }
+                string prefix = info.BusDescription.Contains("USB") ? "USB · " : "";
+                info.InterfaceLabel = prefix + (ataId.IsSsd ? "SATA SSD" : "SATA HDD");
+                info.CurrentTempCelsius = ata.TemperatureCelsius;
+                info.LastVerdict = (!ata.SmartStatusOk || ata.AttributeFailing || ata.Reallocated > 0
+                        || ata.Pending > 0 || ata.Uncorrectable > 0 || ata.ReportedUncorrectable > 0)
+                    ? RunVerdict.Fail
+                    : RunVerdict.Pass;
+                info.LastSummary = L10n.T("Dash.SummaryAta",
+                    ata.TemperatureCelsius, ata.Reallocated, ata.Pending, ata.PowerOnHours);
                 list.Add(info);
+            }
+            else if (info.CapacityBytes > 0 || isNvme)
+            {
+                list.Add(info);
+            }
         }
-
-        // Reference forensic profile matching [Image 1] and SPECIFICHE.md
-        list.Add(new NvmeDeviceInfo
-        {
-            DriveNumber = 99,
-            DevicePath = @"\\.\NVMeForensicDemo0",
-            Model = "Samsung SSD 970 EVO Plus 500GB",
-            Serial = "S5GXNX0T900111",
-            Firmware = "2B2QEXM7",
-            NvmeVersion = "1.3",
-            BusDescription = "PCIe 3.0 x4",
-            CapacityBytes = 500_107_862_016,
-            TotalLba = 976_773_168,
-            SectorSize = 512,
-            SupportsVerify0x0C = false,
-            IsDemoDevice = true,
-            CurrentTempCelsius = 34,
-            LastVerdict = RunVerdict.Fail,
-            LastSummary = "Last run: 3 media errors (+3 Δ) · 1 charge leakage cell · 1 oxide wear cell"
-        });
 
         return list;
     }
@@ -258,7 +271,17 @@ public static class NvmeInterop
             if (!string.IsNullOrWhiteSpace(serial))
                 info.Serial = serial.Trim();
 
-            info.BusDescription = busType == 17 ? "PCIe NVMe" : $"Bus 0x{busType:X2}";
+            info.BusDescription = busType switch
+            {
+                17 => "PCIe NVMe",
+                11 => "SATA",
+                7 => "USB bridge (inner disk hidden)",
+                3 => "ATA",
+                8 => "RAID",
+                1 => "SCSI",
+                2 => "ATAPI",
+                _ => $"Bus 0x{busType:X2}"
+            };
             return busType == 17;
         }
         finally
@@ -310,10 +333,38 @@ public static class NvmeInterop
         log.DataUnitsWritten = BitConverter.ToInt64(data, 48);
         log.PowerOnHours = BitConverter.ToInt64(data, 128);
         log.UnsafeShutdowns = BitConverter.ToInt64(data, 144);
+        log.PowerCycles = BitConverter.ToInt64(data, 112);
+        log.HostReadCommands = BitConverter.ToInt64(data, 64);
+        log.HostWriteCommands = BitConverter.ToInt64(data, 80);
+        log.ControllerBusyTimeMinutes = BitConverter.ToInt64(data, 96);
         log.MediaErrors = BitConverter.ToInt64(data, 160);
         log.ErrorLogEntries = BitConverter.ToInt64(data, 176);
         log.ReallocatedBlocks = Math.Max(0, 100 - log.AvailableSparePct);
         return true;
+    }
+
+    /// <summary>
+    /// Latest NVMe Error Information Log (0x01) entry: first non-zero 64-byte record.
+    /// Returns "" when the log is empty/unreadable (read-only).
+    /// </summary>
+    public static string QueryNvmeLatestErrorSummary(SafeFileHandle handle)
+    {
+        if (!TryQueryNvmeProtocolData(handle, NVMeDataTypeLogPage, NVME_LOG_PAGE_ERROR_INFO, 0, 4096, out byte[]? data) || data == null)
+            return "";
+
+        for (int i = 0; i < 64; i++)
+        {
+            int off = i * 64;
+            if (off + 64 > data.Length)
+                break;
+            ulong count = BitConverter.ToUInt64(data, off);
+            if (count == 0)
+                continue;
+            ushort sqid = BitConverter.ToUInt16(data, off + 8);
+            ushort status = BitConverter.ToUInt16(data, off + 12);
+            return $"#{count} SQID {sqid} / SC 0x{status:X4}";
+        }
+        return "";
     }
 
     public static bool TryQueryNvmeSelfTestLog(SafeFileHandle handle, out NvmeSelfTestLog dstLog)

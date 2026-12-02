@@ -3,6 +3,19 @@ using System.Text.Json.Serialization;
 
 namespace NVMeScan;
 
+/// <summary>Drive family: NVMe (Log Pages) vs ATA (SMART attributes). Covers SATA SSD/HDD, PATA and pass-through USB.</summary>
+public enum DriveKind
+{
+    Nvme,
+    Ata
+}
+
+/// <summary>Minimal common health data shared by NVMe and ATA logs (live temperature tracking).</summary>
+public interface IHealthLog
+{
+    int TemperatureCelsius { get; }
+}
+
 public static class SurfaceMapConfig
 {
     public const int TotalCells = 1024; // 64 cols x 16 rows — small squares, fine granularity
@@ -43,7 +56,8 @@ public enum ForensicDiagnosisType
     OxideCellWear,
     AutoRefreshedByFtl,
     TransientJitterIgnored,
-    UnrecoverableUre
+    UnrecoverableUre,
+    SlowSectorHdd
 }
 
 public sealed class NvmeDeviceInfo
@@ -60,6 +74,9 @@ public sealed class NvmeDeviceInfo
     public int SectorSize { get; set; } = 512;
     public bool SupportsVerify0x0C { get; set; }
     public bool IsDemoDevice { get; set; }
+    public DriveKind Kind { get; set; } = DriveKind.Nvme;
+    public bool IsSsd { get; set; } = true;
+    public string InterfaceLabel { get; set; } = "NVMe";
     public int CurrentTempCelsius { get; set; } = 36;
     public RunVerdict LastVerdict { get; set; } = RunVerdict.Pass;
     public string LastSummary { get; set; } = "Ready for read-only verification";
@@ -67,10 +84,10 @@ public sealed class NvmeDeviceInfo
     public double CapacityGb => Math.Round(CapacityBytes / 1_000_000_000.0, 1);
 
     public string SubtitleText =>
-        $"{Serial} · {CapacityGb:0.0} GB · {BusDescription} · NVMe {NvmeVersion} · FW {Firmware}";
+        $"{Serial} · {CapacityGb:0.0} GB · {BusDescription} · {InterfaceLabel} · FW {Firmware}";
 }
 
-public sealed class NvmeSmartLog
+public sealed class NvmeSmartLog : IHealthLog
 {
     public byte CriticalWarning { get; set; }
     public int TemperatureCelsius { get; set; } = 34;
@@ -81,6 +98,10 @@ public sealed class NvmeSmartLog
     public long DataUnitsWritten { get; set; }
     public long PowerOnHours { get; set; }
     public long UnsafeShutdowns { get; set; }
+    public long PowerCycles { get; set; }
+    public long HostReadCommands { get; set; }
+    public long HostWriteCommands { get; set; }
+    public long ControllerBusyTimeMinutes { get; set; }
     public long MediaErrors { get; set; }
     public long ErrorLogEntries { get; set; }
     public long ReallocatedBlocks { get; set; }
@@ -88,6 +109,38 @@ public sealed class NvmeSmartLog
     public long CrcErrors { get; set; }
 
     public NvmeSmartLog Clone() => (NvmeSmartLog)MemberwiseClone();
+}
+
+/// <summary>ATA SMART snapshot (SATA SSD/HDD, PATA, pass-through USB). Field semantics mirror NvmeSmartLog where applicable.</summary>
+public sealed class AtaSmartLog : IHealthLog
+{
+    public int TemperatureCelsius { get; set; } = 36;
+    public long PowerOnHours { get; set; }
+    public long PowerCycles { get; set; }
+    public long UnsafeShutdowns { get; set; }
+    public long Reallocated { get; set; }
+    public long ReallocEvents { get; set; }
+    public long Pending { get; set; }
+    public long Uncorrectable { get; set; }
+    public long ReportedUncorrectable { get; set; }
+    public long CrcErrors { get; set; }
+    public long EndToEndErrors { get; set; }
+    public long CommandTimeouts { get; set; }
+    public bool SmartStatusOk { get; set; } = true;
+    public bool AttributeFailing { get; set; }
+    public int FailingAttributeCount { get; set; }
+
+    public AtaSmartLog Clone() => (AtaSmartLog)MemberwiseClone();
+}
+
+/// <summary>ATA IDENTIFY DEVICE result.</summary>
+public sealed class AtaIdentity
+{
+    public string Model { get; set; } = "";
+    public string Serial { get; set; } = "";
+    public string Firmware { get; set; } = "";
+    public long CapacityBytes { get; set; }
+    public bool IsSsd { get; set; }
 }
 
 public sealed class SmartDiffRow
@@ -163,21 +216,43 @@ public sealed class SlowBlockForensicRecord
 
     [JsonIgnore]
     public string WriteAgeDisplay =>
-        FileLastWriteDays < 0 ? "Unallocated" :
-        FileLastWriteDays == 0 ? "Today" :
-        FileLastWriteDays < 30 ? $"{FileLastWriteDays} days ago" :
-        $"{Math.Max(1, FileLastWriteDays / 30)} mo ago";
+        FileLastWriteDays < 0 ? L10n.T("Age.Unallocated") :
+        FileLastWriteDays == 0 ? L10n.T("Age.Today") :
+        FileLastWriteDays < 30 ? L10n.T("Age.Days", FileLastWriteDays) :
+        L10n.T("Age.Months", Math.Max(1, FileLastWriteDays / 30));
 
     [JsonIgnore]
     public string DiagnosisLabel => Diagnosis switch
     {
-        ForensicDiagnosisType.ChargeLeakageRetention => "Charge leakage (Retention)",
-        ForensicDiagnosisType.OxideCellWear => "Oxide cell wear",
-        ForensicDiagnosisType.AutoRefreshedByFtl => "Auto-refreshed by FTL",
-        ForensicDiagnosisType.TransientJitterIgnored => "Transient jitter (Ignored)",
-        ForensicDiagnosisType.UnrecoverableUre => "Unrecoverable URE",
+        ForensicDiagnosisType.ChargeLeakageRetention => L10n.T("Diag.Leakage"),
+        ForensicDiagnosisType.OxideCellWear => L10n.T("Diag.Wear"),
+        ForensicDiagnosisType.AutoRefreshedByFtl => L10n.T("Diag.Refreshed"),
+        ForensicDiagnosisType.TransientJitterIgnored => L10n.T("Diag.Jitter"),
+        ForensicDiagnosisType.UnrecoverableUre => L10n.T("Diag.Ure"),
+        ForensicDiagnosisType.SlowSectorHdd => L10n.T("Diag.SlowSector"),
         _ => "Unknown"
     };
+}
+
+/// <summary>Single live-throughput sample for the speed graph (EMA, MB/s).</summary>
+public sealed class SpeedSample
+{
+    public long ElapsedMs { get; set; }
+    public double Mbps { get; set; }
+}
+
+/// <summary>Single temperature sample for the temperature graph (°C, Log 0x02).</summary>
+public sealed class TempSample
+{
+    public long ElapsedMs { get; set; }
+    public int Celsius { get; set; }
+}
+
+/// <summary>Vertical marker on the speed graph where a slow/bad block was found.</summary>
+public sealed class SpeedEventMark
+{
+    public int SampleIndex { get; set; }
+    public bool IsBad { get; set; } // false = slow/leakage (amber), true = URE (red)
 }
 
 public sealed class ScanSettings
@@ -190,6 +265,7 @@ public sealed class ScanSettings
     public int CacheEvictMegabytes { get; set; } = 64;
     public int ThermalPauseCelsius { get; set; } = 72;
     public int ThermalResumeCelsius { get; set; } = 58;
+    public bool HighPriority { get; set; } = true;
     public int SurfaceScanPercent { get; set; } = 100; // 25, 50, 75, 100 (steps of 25%)
 }
 
@@ -211,6 +287,17 @@ public sealed class RunRecord
     public RunVerdict Verdict { get; set; } = RunVerdict.Pass;
     public string VerdictReason { get; set; } = "";
     public double AvgSpeedMbps { get; set; }
+    public double LiveSpeedMbps { get; set; }
+    /// <summary>Maximum sequential read speed from the multi-queue peak burst (QD=8), MB/s.</summary>
+    public double PeakSpeedMbps { get; set; }
+    public List<SpeedSample> SpeedHistory { get; set; } = [];
+    public List<SpeedEventMark> SpeedEventMarks { get; set; } = [];
+    public List<TempSample> TempHistory { get; set; } = [];
+    public int LiveTemperatureC { get; set; }
+    public int OsDiskEventsDuringRun { get; set; }
+    public string OsDiskEventSummary { get; set; } = "";
+    public string FwLatestErrorBefore { get; set; } = "";
+    public string FwLatestErrorAfter { get; set; } = "";
     public int PeakTemperatureC { get; set; }
     public long FastBlocksCount { get; set; }
     public long NormalBlocksCount { get; set; }

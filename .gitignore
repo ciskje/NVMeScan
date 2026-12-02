@@ -2,6 +2,7 @@
 bin/
 obj/
 publish/
+installer/*-Setup.exe
 .vs/
 *.user
 *.suo
