@@ -1,6 +1,12 @@
-# NVMeScan — installer
+# NVMeScan — diagnostica NVMe/SATA read-only in 5 stadi
 
-`setup.bat` compila `installer\NVMeScan-Setup.exe`:
+![NVMeScan — scansione superficie live con hero velocità e temperatura](docs/screenshot-dashboard.png)
+
+Utility Windows (WPF, .NET 8) che certifica lo stato di un disco con una **pipeline read-only in 5 stadi**: SMART before → self-test → surface scan con forensics → SMART after → verdetto **Pass / Warn / Fail**. Solo lettura (`GENERIC_READ`), mai scritture/formattazioni. Interfaccia in 5 lingue (EN/FR/IT/DE/ES), export JSON/CSV/TXT.
+
+## Installer
+
+`setup.bat` compila `installer\NVMeScan-Setup.exe` (+ copia versionata `NVMeScan-Setup-X.Y.Z.exe`):
 
 1. `dotnet publish` framework-dependent in `publish\app` (niente runtime incluso).
 2. `ISCC.exe` compila `installer\NVMeScan.iss` con la versione letta da `src\version.txt`.
