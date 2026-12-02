@@ -1,8 +1,10 @@
 # .NET / WPF
 bin/
 obj/
+# Build outputs (never commit binaries)
 publish/
 installer/*-Setup.exe
+installer/*-Setup-*.exe
 .vs/
 *.user
 *.suo

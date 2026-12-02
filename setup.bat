@@ -39,5 +39,7 @@ popd
 
 echo.
 echo [OK] Installer pronto: %~dp0installer\NVMeScan-Setup.exe
+copy /y "%~dp0installer\NVMeScan-Setup.exe" "%~dp0installer\NVMeScan-Setup-%VER%.exe" >nul
+echo [OK] Copia versionata: %~dp0installer\NVMeScan-Setup-%VER%.exe
 popd
 exit /b 0
